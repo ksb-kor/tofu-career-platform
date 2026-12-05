@@ -25,7 +25,13 @@
     const {error:secretError}=await db.rpc("dubu_set_class_code", {
       p_class_id: created.id, p_join_code: $("newJoinCode").value.trim()
     });
-    if(secretError){await db.from("dubu_classes").delete().eq("id",created.id);return alert("접속 코드 저장에 실패했습니다. 다시 시도해 주세요.");}
+    if(secretError){
+  await db.from("dubu_classes").delete().eq("id",created.id);
+  return alert(
+    "접속 코드 저장 오류:\n" +
+    secretError.message
+  );
+}
     $("classForm").reset(); await loadClasses();
   });
   async function loadClasses(){
