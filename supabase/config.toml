@@ -1,0 +1,5 @@
+project_id = "susfxvtsampovqaqdaeh"
+
+[functions.join-class]
+verify_jwt = true
+
