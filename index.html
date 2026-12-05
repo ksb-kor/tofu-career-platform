@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6a6c8">
+  <title>두부쌤 진로탐구 플랫폼</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="index.html"><span class="brand-mark">두</span><span>두부쌤 진로탐구 플랫폼<small>친구들과 함께하는 고등학교 탐구 여행</small></span></a>
+  <a class="teacher-link" href="teacher.html">교사 관리</a>
+</header>
+<main class="container">
+  <section class="hero">
+    <div><p class="eyebrow">CAREER EXPLORATION</p><h1>나에게 맞는 고등학교,<br><em>함께 탐구해 봐요!</em></h1>
+    <p class="hero-copy">순서대로 따라가면 우리 모둠의 탐구 결과가 완성돼요.</p></div>
+    <div class="hero-art" aria-hidden="true"><span>✦</span><b>꿈을 찾는<br>우리들의 탐험</b><span>✧</span></div>
+  </section>
+
+  <section class="panel join-panel" id="joinPanel">
+    <div class="section-heading"><span class="step-number">01</span><div><h2>먼저 학급 등록하기</h2><p>선생님이 알려주신 학급 접속 코드를 입력해 주세요.</p></div></div>
+    <form id="joinForm" class="form-grid">
+      <label>학급 선택<input id="className" required maxlength="30" placeholder="예: 1학년 1반"></label>
+      <label>모둠 선택<select id="teamName" required><option value="">학급을 먼저 확인해 주세요</option></select></label>
+      <label>나의 별명<input id="studentAlias" required maxlength="20" placeholder="실명 대신 별명 사용"></label>
+      <label>학급 접속 코드<input id="joinCode" required maxlength="40" type="password" placeholder="선생님이 알려주신 코드"></label>
+      <button class="primary full" type="submit">학급 등록하고 시작하기</button>
+    </form>
+    <p class="form-message" id="joinMessage" role="status"></p>
+  </section>
+
+  <section class="steps" aria-label="탐구 진행 순서">
+    <article class="step-card"><span class="step-number">02</span><div class="step-icon">🏫</div><h3>고등학교 탐구</h3><p>관심 있는 고등학교의 특징과 교육과정을 조사해요.</p><span class="step-tag">정보 찾기</span></article>
+    <article class="step-card"><span class="step-number">03</span><div class="step-icon">📝</div><h3>탐구 결과 작성</h3><p>우리 모둠이 조사한 내용을 정리하고 제출해요.</p><span class="step-tag">함께 작성</span></article>
+    <article class="step-card"><span class="step-number">04</span><div class="step-icon">🌟</div><h3>친구 작품 감상</h3><p>다른 모둠의 탐구 결과를 둘러보고 아이디어를 나눠요.</p><span class="step-tag">서로 배우기</span></article>
+  </section>
+
+  <section class="panel workspace" id="workspace" hidden>
+    <div class="section-heading"><span class="step-number">02–03</span><div><h2 id="welcomeTitle">우리 모둠 탐구</h2><p>내용을 작성한 뒤 저장 또는 제출을 눌러 주세요.</p></div></div>
+    <form id="workForm">
+      <label>탐구 주제<input id="workTitle" required maxlength="120" placeholder="예: 우리 지역의 특성화고 알아보기"></label>
+      <label>탐구 내용<textarea id="workContent" required rows="8" maxlength="12000" placeholder="조사한 학교, 교육과정, 입학 정보, 느낀 점 등을 정리해 보세요."></textarea></label>
+      <div class="button-row"><button class="secondary" type="button" id="saveDraft">임시 저장</button><button class="primary" type="submit">탐구 결과 제출</button></div>
+      <p class="form-message" id="workMessage" role="status"></p>
+    </form>
+  </section>
+
+  <section class="panel gallery" id="gallery">
+    <div class="section-heading"><span class="step-number">04</span><div><h2>우리들의 탐구관</h2><p>제출된 탐구 결과를 함께 살펴보세요.</p></div></div>
+    <div id="galleryList" class="gallery-grid"><p class="muted">탐구 결과를 불러오려면 Supabase 설정이 필요합니다.</p></div>
+  </section>
+</main>
+<footer>두부쌤 진로탐구 플랫폼 · 학생은 실명 대신 별명을 사용해 주세요.</footer>
+</body>
+</html>
