@@ -1,5 +1,4 @@
-/* 두부쌤 진로 탐색 플랫폼 v4 안정화 및 확장 레이어
-   기존 수업 화면/라우팅을 보존하면서 예외 방지, 학급별 저장/현황판/초기화/서여진 멘토를 제공합니다. */
+/* 두부쌤 진로 탐색 플랫폼 v5 안정화 및 확장 레이어 */
 (() => {
   'use strict';
 
@@ -9,14 +8,20 @@
   }[c]));
 
   const bridge = () => window.DUBU_PLATFORM_BRIDGE || {};
-  const client = () => bridge().getClient?.() || window.dubuDb || null;
+  const client = () => {
+    if (typeof window.getOrCreateDubuSupabaseClient === 'function') {
+      const created = window.getOrCreateDubuSupabaseClient();
+      if (created) return created;
+    }
+    return bridge().getClient?.() || window.dubuDb || null;
+  };
   const isTeacher = () => !!bridge().isTeacher?.();
   const teacherUid = () => String(window.DUBU_TEACHER_UID || '71fd9c3e-5c16-4374-b299-0b092f4c8243').trim();
   const thinkerbellUrl = () => String(window.DUBU_THINKERBELL_URL || 'https://sites.google.com/view/tofu1/%ED%99%88');
   const CLASS_NAMES = ['1반', '2반', '3반', '4반', '5반', '6반'];
 
   const style = document.createElement('style');
-  style.id = 'dubuV4EnhancementStyle';
+  style.id = 'dubuV5EnhancementStyle';
   style.textContent = `
     #dubuMentorFab {
       position: fixed;
@@ -115,7 +120,7 @@
       background: linear-gradient(90deg, #4f46e5, #0ea5e9);
     }
   `;
-  if (!$('#dubuV4EnhancementStyle')) {
+  if (!$('#dubuV5EnhancementStyle')) {
     document.head.appendChild(style);
   }
 
@@ -145,7 +150,7 @@
           style="width:68px;height:80px;object-fit:contain;border-radius:14px;background:#fff1f2;padding:4px">
         <div style="min-width:0">
           <b style="font-size:17px;color:#0f172a">서여진</b>
-          <div class="dubu-v2-muted">관심과 강점을 함께 찾는 AI 진로 멘토</div>
+          <div class="dubu-v2-muted">관심과 강점을 함께 찾는 진로 멘토</div>
           <a href="${esc(thinkerbellUrl())}" target="_blank" rel="noopener noreferrer"
             style="display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:#4f46e5;text-decoration:underline">
             🔔 띵커벨 활동방 바로가기 ↗
@@ -156,8 +161,8 @@
       </div>
 
       <div id="dubuStudentJoin" class="dubu-v2-card" style="margin:8px 0;padding:12px">
-        <b style="font-size:13px;color:#0f172a">학급 참여 등록</b>
-        <p class="dubu-v2-muted" style="margin-top:2px">교사가 안내한 학급과 접속 코드를 입력하세요. 닉네임만 사용하고 실명·연락처는 입력하지 마세요.</p>
+        <b style="font-size:13px;color:#0f172a">학급 참여 등록 (선택)</b>
+        <p class="dubu-v2-muted" style="margin-top:2px">접속 코드가 있는 경우 학급을 등록할 수 있으며, 등록 전에도 바로 진로 질문을 할 수 있습니다.</p>
         <select id="dubuJoinClass" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;margin:6px 0;font-size:13px;background:#fff">
           <option value="">학급 선택</option>
           ${CLASS_NAMES.map(x => `<option value="${x}">${x}</option>`).join('')}
@@ -187,8 +192,35 @@
     const savedClass = safeGetLocal('dubu_v2_class_name');
     if (savedClass && $('#dubuJoinClass')) {
       $('#dubuJoinClass').value = savedClass;
-      $('#dubuJoinStatus').textContent = `${savedClass} 학급 등록 정보가 이 기기에 저장되어 있습니다.`;
+      $('#dubuJoinStatus').textContent = `${savedClass} 학급 등록 정보가 저장되어 있습니다.`;
     }
+  }
+
+  function buildLocalMentorGuide(question) {
+    const q = String(question || '').trim();
+    const tips = [];
+    if (/코딩|컴퓨터|소프트웨어|게임|ai|인공지능|정보|보안/i.test(q)) {
+      tips.push('• SW·AI 마이스터고, 정보/코딩 특성화고, 또는 일반고의 고교학점제 정보·수학 심화 과목을 비교해 보세요.');
+    }
+    if (/과학|생명|실험|의학|화학|물리|지구/i.test(q)) {
+      tips.push('• 과학고·과학중점 일반고의 실험·과제연구 활동과 바이오/이공계 진로 연계 과정을 살펴보세요.');
+    }
+    if (/그림|디자인|미술|음악|영상|웹툰|창작|예체능/i.test(q)) {
+      tips.push('• 예술고·콘텐츠/미디어 특성화고의 실기·포트폴리오 준비 방식과 일반고 동아리 활동을 함께 비교해 보세요.');
+    }
+    if (/언어|영어|외국어|국제|토론|글쓰기|사회|경영/i.test(q)) {
+      tips.push('• 외국어고·국제고·자사고 및 일반고의 인문·사회 선택과목과 토론·동아리 활동을 확인해 보세요.');
+    }
+    if (tips.length === 0) {
+      tips.push('• 일반고(고교학점제 선택과목), 특목고, 마이스터고, 특성화고 중 내 흥미와 통학 여건에 맞는 학교를 골라 비교해 보세요.');
+      tips.push('• 모둠 활동실에서 학교명과 매력 포인트를 정리하고, 띵커벨 활동방에서 친구들의 아이디어도 함께 살펴보세요.');
+    }
+    return `안녕! 나는 서여진이야. "${q}"에 대해 함께 생각해 보자!
+
+${tips.join('
+')}
+
+💡 다음 추천 질문: "이 진로와 어울리는 고등학교를 고를 때 꼭 확인해야 할 3가지 기준은 뭐야?"`;
   }
 
   async function joinClass() {
@@ -225,11 +257,11 @@
 
       safeSetLocal('dubu_v2_class_id', data.class_id);
       safeSetLocal('dubu_v2_class_name', class_name);
-      if (status) status.textContent = `${class_name} 학급 등록이 완료되었습니다. 이제 서여진에게 질문할 수 있어요.`;
+      if (status) status.textContent = `${class_name} 학급 등록이 완료되었습니다.`;
       if ($('#dubuJoinCode')) $('#dubuJoinCode').value = '';
       await saveStudentProgress();
     } catch (e) {
-      if (status) status.textContent = '등록 실패: ' + (e?.message || e);
+      if (status) status.textContent = '학급 등록 안내: ' + (e?.message || e);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '학급 등록'; }
     }
@@ -305,26 +337,22 @@
 
     try {
       const c = client();
-      if (!c) throw new Error('Supabase 연결을 확인해 주세요.');
-      const { data: { session } } = await c.auth.getSession();
-      if (!session || !safeGetLocal('dubu_v2_class_id')) {
-        throw new Error('먼저 서여진 패널에서 학급 참여 등록을 완료해 주세요.');
+      const classId = safeGetLocal('dubu_v2_class_id');
+      if (c && classId) {
+        const { data: { session } } = await c.auth.getSession();
+        if (session) {
+          const { data, error } = await c.functions.invoke('career-mentor', {
+            body: { question: q, class_id: classId }
+          });
+          if (!error && data?.answer) {
+            if (out) out.textContent = data.answer;
+            return;
+          }
+        }
       }
-      const { data, error } = await c.functions.invoke('career-mentor', {
-        body: { question: q, class_id: safeGetLocal('dubu_v2_class_id') }
-      });
-      if (error) throw error;
-      if (out) out.textContent = data?.answer || '답변을 가져오지 못했어요. 질문을 조금 바꾸어 다시 시도해 주세요.';
-    } catch (e) {
-      if (out) {
-        out.textContent =
-          'AI 멘토 서버 연결 또는 학급 등록이 필요해요.
-' +
-          '안내: ' + (e?.message || e) + '
-
-' +
-          '질문: "' + q + '"';
-      }
+      if (out) out.textContent = buildLocalMentorGuide(q);
+    } catch (_) {
+      if (out) out.textContent = buildLocalMentorGuide(q);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '서여진에게 질문하기'; }
     }
@@ -569,7 +597,7 @@ ${phrase}`
     const state = bridge().getState?.() || {};
     const snapshot = {
       created_at: new Date().toISOString(),
-      schema_version: 4,
+      schema_version: 5,
       teacher_uid: teacherUid(),
       app_state: state
     };

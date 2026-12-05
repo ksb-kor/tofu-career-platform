@@ -462,7 +462,7 @@
           <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-900 text-white text-3xl flex items-center justify-center shadow-md">🔐</div>
           <h2 class="text-2xl font-extrabold text-slate-900">교사 관리자 로그인</h2>
           <p class="text-xs sm:text-sm text-slate-500">
-            승인된 관리자 이메일과 비밀번호로만 접속할 수 있습니다.
+            승인된 관리자 이메일과 비밀번호로 접속하세요.
           </p>
         </div>
 
@@ -1105,9 +1105,9 @@ on conflict (user_id) do nothing;</pre>
     }
 
     const _runtimeConfig = loadRuntimeConfig();
-    const SUPABASE_URL = (_runtimeConfig.supabaseUrl || "").trim();
-    const SUPABASE_KEY = (_runtimeConfig.supabaseKey || "").trim();
-    const ADMIN_UID = (_runtimeConfig.adminUid || "").trim();
+    const SUPABASE_URL = (_runtimeConfig.supabaseUrl || "https://epmnfwofkcaugsdfnlzj.supabase.co").trim();
+    const SUPABASE_KEY = (_runtimeConfig.supabaseKey || "sb_publishable_VE_3Ju3Xss8Sm_Z7GYh_Hg_QBL0TEtc").trim();
+    const ADMIN_UID = (_runtimeConfig.adminUid || "71fd9c3e-5c16-4374-b299-0b092f4c8243").trim();
 
     const STORAGE_KEY = "hs_career_platform_state_v2";
     const CLIENT_VOTER_KEY = "hs_client_votes_v2";
@@ -1269,6 +1269,22 @@ on conflict (user_id) do nothing;</pre>
     let adminInactivityTimer = null;
     let myClientMemberId = safeSessionGet("hs_active_member_id_v2") || "";
 
+    function ensureSupabaseClient() {
+      if (supabaseClient && typeof supabaseClient.auth?.signInWithPassword === "function") {
+        return supabaseClient;
+      }
+      if (typeof window.getOrCreateDubuSupabaseClient === "function") {
+        supabaseClient = window.getOrCreateDubuSupabaseClient();
+      }
+      if (!supabaseClient && window.supabase && typeof window.supabase.createClient === "function" && SUPABASE_URL && SUPABASE_KEY) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+        });
+        window.dubuDb = supabaseClient;
+      }
+      return supabaseClient;
+    }
+
     function maskStudentId(sid) {
       const s = String(sid || "").trim();
       if (s.length <= 2) return "*".repeat(s.length);
@@ -1359,6 +1375,24 @@ on conflict (user_id) do nothing;</pre>
       if (teacherBadge) teacherBadge.textContent = label;
     }
 
+    async function checkIfLoggedInUserIsTeacher(sbClient, user) {
+      if (!sbClient || !user) return false;
+      if (ADMIN_UID && user.id === ADMIN_UID) return true;
+      try {
+        const { data, error } = await sbClient
+          .from("dubu_teacher_allowlist")
+          .select("user_id")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        if (!error && data && data.user_id === user.id) return true;
+      } catch (_) {}
+      try {
+        const { data: rpcOk, error: rpcErr } = await sbClient.rpc("is_dubu_teacher");
+        if (!rpcErr && rpcOk === true) return true;
+      } catch (_) {}
+      return false;
+    }
+
     async function initDataLayer() {
       const cached = safeStorageGet(STORAGE_KEY, null);
       if (cached && cached.groups) appState = normalizeAppState(cached);
@@ -1389,17 +1423,17 @@ on conflict (user_id) do nothing;</pre>
       });
 
       try {
-        if (window.supabase && SUPABASE_URL && SUPABASE_KEY) {
-          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
-          });
+        const sb = ensureSupabaseClient();
+        if (sb) {
           dbMode = "SUPABASE_AUTH_READY";
-
-          const { data: userData } = await supabaseClient.auth.getUser();
-          if (userData?.user && (!ADMIN_UID || userData.user.id === ADMIN_UID)) {
-            isTeacherAuthenticated = true;
-            dbMode = "SUPABASE_TEACHER_DB";
-            resetAdminInactivityTimer();
+          const { data: userData } = await sb.auth.getUser();
+          if (userData?.user) {
+            const teacherOk = await checkIfLoggedInUserIsTeacher(sb, userData.user);
+            if (teacherOk) {
+              isTeacherAuthenticated = true;
+              dbMode = "SUPABASE_TEACHER_DB";
+              resetAdminInactivityTimer();
+            }
           }
         }
       } catch (err) {
@@ -1416,9 +1450,10 @@ on conflict (user_id) do nothing;</pre>
       if (localBcChannel) {
         try { localBcChannel.postMessage({ type: "STATE_SYNC", payload: appState }); } catch (e) {}
       }
-      if (supabaseClient && isTeacherAuthenticated && dbMode === "SUPABASE_TEACHER_DB") {
+      const sb = ensureSupabaseClient();
+      if (sb && isTeacherAuthenticated && dbMode === "SUPABASE_TEACHER_DB") {
         try {
-          await supabaseClient.from("hs_platform_kv").upsert({
+          await sb.from("hs_platform_kv").upsert({
             key: "main_state_v2", payload: appState, updated_at: new Date().toISOString()
           });
         } catch (_) {}
@@ -2556,27 +2591,32 @@ on conflict (user_id) do nothing;</pre>
         showToast("관리자 이메일과 비밀번호를 모두 입력해 주세요.", "warning");
         return;
       }
-      if (!supabaseClient) {
-        showToast("Supabase 클라이언트가 초기화되지 않았습니다. DB 연결 설정을 확인해 주세요.", "error");
+
+      const sb = ensureSupabaseClient();
+      if (!sb || typeof sb.auth?.signInWithPassword !== "function") {
+        showToast("Supabase 인증 SDK 연결을 확인해 주세요.", "error");
         return;
       }
 
       const origText = loginBtn ? loginBtn.textContent : "관리자 로그인";
       try {
         if (loginBtn) { loginBtn.disabled = true; loginBtn.textContent = "보안 인증 확인 중..."; }
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (pwEl) pwEl.value = "";
         if (error || !data?.user) {
           isTeacherAuthenticated = false;
-          showToast("이메일 또는 비밀번호가 올바르지 않습니다.", "error");
+          showToast("이메일 또는 비밀번호가 올바르지 않습니다: " + (error?.message || "인증 실패"), "error");
           return;
         }
-        if (ADMIN_UID && data.user.id !== ADMIN_UID) {
-          await supabaseClient.auth.signOut();
+
+        const allowedTeacher = await checkIfLoggedInUserIsTeacher(sb, data.user);
+        if (!allowedTeacher) {
+          await sb.auth.signOut();
           isTeacherAuthenticated = false;
-          showToast("승인된 교사 관리자 UID 계정이 아닙니다.", "error");
+          showToast(`이 계정(${data.user.id})은 교사 허용 목록에 등록되어 있지 않습니다.`, "error");
           return;
         }
+
         if (emailEl) emailEl.value = "";
         isTeacherAuthenticated = true;
         dbMode = "SUPABASE_TEACHER_DB";
@@ -2587,7 +2627,7 @@ on conflict (user_id) do nothing;</pre>
       } catch (err) {
         isTeacherAuthenticated = false;
         if (pwEl) pwEl.value = "";
-        showToast("로그인 처리 중 오류가 발생했습니다.", "error");
+        showToast("로그인 처리 중 오류가 발생했습니다: " + (err?.message || err), "error");
       } finally {
         if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = origText; }
       }
@@ -2596,7 +2636,10 @@ on conflict (user_id) do nothing;</pre>
     async function logoutTeacher(isAutoLock = false) {
       isTeacherAuthenticated = false;
       if (adminInactivityTimer) { clearTimeout(adminInactivityTimer); adminInactivityTimer = null; }
-      try { if (supabaseClient) await supabaseClient.auth.signOut(); } catch (_) {}
+      try {
+        const sb = ensureSupabaseClient();
+        if (sb) await sb.auth.signOut();
+      } catch (_) {}
       ["sbAdminEmail", "sbAdminPw"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = "";
@@ -3154,7 +3197,7 @@ on conflict (user_id) do nothing;</pre>
       const checks = [
         { title: "5개 라우팅 뷰 DOM", ok: ["view-home", "view-gallery", "view-voting", "view-worldcup", "view-teacher"].every(id => !!document.getElementById(id)), detail: "모둠 활동실 · 탐구관 · 투표소 · 월드컵 · 교사 관리" },
         { title: "36개 모둠 슬롯(1~6반 × 1~6모둠)", ok: Object.keys(appState.groups || {}).length === 36, detail: `총 ${Object.keys(appState.groups || {}).length}개 슬롯 확인` },
-        { title: "Supabase 설정 및 교사 UID", ok: Boolean(SUPABASE_URL && PUBLISHABLE_KEY && ADMIN_UID), detail: `URL 확인됨 · UID: ${ADMIN_UID || "미설정"}` }
+        { title: "Supabase 설정 및 교사 UID", ok: Boolean(SUPABASE_URL && SUPABASE_KEY && ADMIN_UID), detail: `URL 확인됨 · UID: ${ADMIN_UID || "미설정"}` }
       ];
       const banner = document.getElementById("selfCheckSummaryBanner");
       const listEl = document.getElementById("selfCheckResultsList");
@@ -3205,12 +3248,12 @@ on conflict (user_id) do nothing;</pre>
 
   <script>
     window.DUBU_PLATFORM_BRIDGE = {
-      getClient: () => (typeof supabaseClient !== "undefined" && supabaseClient) ? supabaseClient : (window.dubuDb || null),
+      getClient: () => (typeof ensureSupabaseClient === "function") ? ensureSupabaseClient() : ((typeof supabaseClient !== "undefined" && supabaseClient) ? supabaseClient : (window.dubuDb || null)),
       getState: () => (typeof appState !== "undefined") ? appState : null,
       isTeacher: () => (typeof isTeacherAuthenticated !== "undefined") && !!isTeacherAuthenticated,
       getTeacherUser: async () => {
         try {
-          const c = (typeof supabaseClient !== "undefined" && supabaseClient) ? supabaseClient : (window.dubuDb || null);
+          const c = (typeof ensureSupabaseClient === "function") ? ensureSupabaseClient() : ((typeof supabaseClient !== "undefined" && supabaseClient) ? supabaseClient : (window.dubuDb || null));
           if (!c) return null;
           const { data } = await c.auth.getUser();
           return data?.user || null;
